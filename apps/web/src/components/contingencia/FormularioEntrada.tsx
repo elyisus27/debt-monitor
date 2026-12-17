@@ -246,18 +246,9 @@ export function FormularioEntrada({
               </div>
             )}
 
-            <div className="field">
-              <label htmlFor="visitante">Nombre del visitante</label>
-              <input
-                id="visitante"
-                className="input"
-                placeholder="Juan Pérez"
-                value={form.visitorName}
-                onChange={(e) => cambiar('visitorName', e.target.value)}
-                required
-              />
-            </div>
-
+            {/* Orden igual al de la bitácora de Vistara (memoria muscular de los
+                guardias): a dónde va, cuál es su asunto, cómo ingresa, y al final
+                nombre, placa y notas. No reordenar sin preguntar. */}
             <div className="field">
               <label htmlFor="tipo">Tipo de visita</label>
               <select
@@ -294,6 +285,18 @@ export function FormularioEntrada({
                   Peatonal
                 </button>
               </div>
+            </div>
+
+            <div className="field">
+              <label htmlFor="visitante">Nombre del visitante</label>
+              <input
+                id="visitante"
+                className="input"
+                placeholder="Juan Pérez"
+                value={form.visitorName}
+                onChange={(e) => cambiar('visitorName', e.target.value)}
+                required
+              />
             </div>
 
             {form.accessType === 'VEHICLE' && (
