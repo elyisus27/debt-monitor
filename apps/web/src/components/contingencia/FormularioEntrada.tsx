@@ -53,6 +53,8 @@ export function FormularioEntrada({
   const [actividad, setActividad] = useState(0);
 
   const sinDirectorio = directorio.length === 0;
+  const esResidente = form.visitType === 'RESIDENT';
+  const conResidentes = !!domicilio && domicilio.residents.length > 0;
 
   useEffect(() => {
     if (!registrada || !plumaUsada) return;
@@ -79,10 +81,18 @@ export function FormularioEntrada({
       setError('Elige el domicilio');
       return;
     }
+    // Residente con directorio: se elige de la lista y su nombre va como el de la visita.
+    const residenteElegido =
+      esResidente && conResidentes ? domicilio?.residents.find((r) => r.id === form.residentId) : undefined;
+    if (esResidente && conResidentes && !residenteElegido) {
+      setError('Elige al residente');
+      return;
+    }
     setGuardando(true);
     try {
       const visita = await registrarVisita({
         ...form,
+        visitorName: residenteElegido ? residenteElegido.name : form.visitorName,
         unitId: domicilio?.id,
         domicileCode: sinDirectorio ? domicilioManual : undefined,
         plate: form.accessType === 'VEHICLE' ? form.plate : undefined,
@@ -227,28 +237,12 @@ export function FormularioEntrada({
               )}
             </div>
 
-            {domicilio && domicilio.residents.length > 0 && (
-              <div className="field">
-                <label htmlFor="residente">Se avisa a</label>
-                <select
-                  id="residente"
-                  className="input"
-                  value={form.residentId ?? ''}
-                  onChange={(e) => cambiar('residentId', e.target.value || undefined)}
-                >
-                  <option value="">— Sin especificar —</option>
-                  {domicilio.residents.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name} · {ROLE_LABELS[r.role] ?? r.role}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
             {/* Orden igual al de la bitácora de Vistara (memoria muscular de los
-                guardias): a dónde va, cuál es su asunto, cómo ingresa, y al final
-                nombre, placa y notas. No reordenar sin preguntar. */}
+                guardias), y cambia según el asunto:
+                - Residente: domicilio, asunto, acceso, placa, residente, notas.
+                - Visitas/proveedores/etc.: domicilio, asunto, acceso, placa, a nombre
+                  de quién, quién recibe, notas.
+                No reordenar sin preguntar. */}
             <div className="field">
               <label htmlFor="tipo">Tipo de visita</label>
               <select
@@ -287,18 +281,6 @@ export function FormularioEntrada({
               </div>
             </div>
 
-            <div className="field">
-              <label htmlFor="visitante">Nombre del visitante</label>
-              <input
-                id="visitante"
-                className="input"
-                placeholder="Juan Pérez"
-                value={form.visitorName}
-                onChange={(e) => cambiar('visitorName', e.target.value)}
-                required
-              />
-            </div>
-
             {form.accessType === 'VEHICLE' && (
               <div className="field">
                 <label htmlFor="placa">Placa</label>
@@ -309,6 +291,58 @@ export function FormularioEntrada({
                   value={form.plate}
                   onChange={(e) => cambiar('plate', e.target.value.toUpperCase())}
                 />
+              </div>
+            )}
+
+            {esResidente && conResidentes && domicilio && (
+              <div className="field">
+                <label htmlFor="residente">Residente</label>
+                <select
+                  id="residente"
+                  className="input"
+                  value={form.residentId ?? ''}
+                  onChange={(e) => cambiar('residentId', e.target.value || undefined)}
+                >
+                  <option value="">— Elige al residente —</option>
+                  {domicilio.residents.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name} · {ROLE_LABELS[r.role] ?? r.role}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {(!esResidente || !conResidentes) && (
+              <div className="field">
+                <label htmlFor="visitante">{esResidente ? 'Nombre del residente' : 'A nombre de quién'}</label>
+                <input
+                  id="visitante"
+                  className="input"
+                  placeholder="Juan Pérez"
+                  value={form.visitorName}
+                  onChange={(e) => cambiar('visitorName', e.target.value)}
+                  required
+                />
+              </div>
+            )}
+
+            {!esResidente && conResidentes && domicilio && (
+              <div className="field">
+                <label htmlFor="residente">Quién recibe</label>
+                <select
+                  id="residente"
+                  className="input"
+                  value={form.residentId ?? ''}
+                  onChange={(e) => cambiar('residentId', e.target.value || undefined)}
+                >
+                  <option value="">— Sin especificar —</option>
+                  {domicilio.residents.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name} · {ROLE_LABELS[r.role] ?? r.role}
+                    </option>
+                  ))}
+                </select>
               </div>
             )}
 
