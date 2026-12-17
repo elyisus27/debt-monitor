@@ -175,22 +175,6 @@
 .textoError { margin: 0; color: var(--color-alert); font-size: 13px; }
 .textoAviso { margin: 6px 0 0; color: #f0c67a; font-size: 13px; }
 
-/* — login — */
-.login {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-}
-.loginCaja {
-  width: min(380px, 100%);
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
 @media (max-width: 640px) {
   .pagina { padding: 12px 16px 16px; }
   .titulo { font-size: 22px; }

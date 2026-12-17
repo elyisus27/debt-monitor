@@ -46,3 +46,12 @@ nube cuando llega un aviso (sin carros, Neon y Cloud Run se duermen). Detalle en
   `lpr-caseta` (`src/vistara.py`, tras cada placa aceptada; `RELAY_NOTIFY_URL`).
 - En Vistara se activa en Configuración → Vigilancia → "Avisos en vivo en la PC de
   caseta" con `http://localhost:9100`.
+
+## Bitácora de contingencia sin login (2026-12-16)
+
+`/contingencia` (web) y `/api/contingencia/*` (api) ya no piden usuario/contraseña: se
+quitó el login con clave semanal (`weekly-code.ts`, `pnpm claves`, guard y
+`ContingenciaAuthService` borrados). Todo se registra como `caseta`. Es seguro solo
+porque la API y la web se alcanzan únicamente por la LAN de caseta: si algún día se
+publica `debt-web`/`debt-api` por el túnel de Cloudflare, hay que volver a poner auth
+(cualquiera podría abrir la pluma con `/visitas/:id/pluma` o `/emergencia`).

@@ -7,8 +7,7 @@
     "build": "nest build",
     "start": "node dist/main.js",
     "prisma:generate": "prisma generate",
-    "prisma:push": "prisma db push",
-    "claves": "node dist/contingencia/claves-cli.js"
+    "prisma:push": "prisma db push"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",

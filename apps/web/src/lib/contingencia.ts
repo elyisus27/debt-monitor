@@ -1,6 +1,5 @@
-// Cliente de la bitácora de contingencia (apps/api /api/contingencia). La sesión
-// (token firmado, ver ContingenciaAuthService) se guarda en localStorage para que un
-// recargo de página no saque al guardia a media captura; dura un turno (12 h).
+// Cliente de la bitácora de contingencia (apps/api /api/contingencia). Sin login:
+// solo se alcanza por la LAN de caseta.
 
 export const VISIT_TYPE_LABELS: Record<string, string> = {
   VISIT: 'Visita',
@@ -30,12 +29,6 @@ export const ROLE_LABELS: Record<string, string> = {
   RESIDENT: 'Residente',
 };
 
-export interface Sesion {
-  token: string;
-  username: string;
-  expiresAt: string;
-}
-
 export interface Residente {
   id: string;
   name: string;
@@ -54,7 +47,6 @@ export interface Domicilio {
 
 export interface Estado {
   serverTime: string;
-  semana: string; // "2026-W40" -- semana ISO vigente según el reloj de la PC de caseta
   totemConfigured: boolean;
   directory: {
     units: number;
@@ -106,37 +98,14 @@ export interface ResultadoPluma {
   error?: string;
 }
 
-const LLAVE_SESION = 'contingencia.sesion';
-
-export function leerSesion(): Sesion | null {
-  try {
-    const raw = localStorage.getItem(LLAVE_SESION);
-    if (!raw) return null;
-    const s = JSON.parse(raw) as Sesion;
-    return Date.parse(s.expiresAt) > Date.now() ? s : null;
-  } catch {
-    return null;
-  }
-}
-
-export function guardarSesion(s: Sesion | null) {
-  try {
-    if (s) localStorage.setItem(LLAVE_SESION, JSON.stringify(s));
-    else localStorage.removeItem(LLAVE_SESION);
-  } catch {
-    // sin almacenamiento: la sesión vive solo mientras la pestaña siga abierta
-  }
-}
-
 export class ErrorApi extends Error {
   constructor(message: string, readonly status: number) {
     super(message);
   }
 }
 
-async function llamar<T>(token: string | null, ruta: string, init?: RequestInit): Promise<T> {
+async function llamar<T>(ruta: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (token) headers.Authorization = `Bearer ${token}`;
   let res: Response;
   try {
     res = await fetch(`/api/contingencia${ruta}`, { ...init, headers, cache: 'no-store' });
@@ -151,48 +120,43 @@ async function llamar<T>(token: string | null, ruta: string, init?: RequestInit)
   return res.json() as Promise<T>;
 }
 
-export function iniciarSesion(username: string, password: string) {
-  return llamar<Sesion>(null, '/login', { method: 'POST', body: JSON.stringify({ username, password }) });
+export function obtenerEstado() {
+  return llamar<Estado>('/estado');
 }
 
-export function obtenerEstado(token: string) {
-  return llamar<Estado>(token, '/estado');
+export function obtenerDirectorio() {
+  return llamar<Domicilio[]>('/directorio');
 }
 
-export function obtenerDirectorio(token: string) {
-  return llamar<Domicilio[]>(token, '/directorio');
+export function actualizarDirectorio() {
+  return llamar<{ ok: boolean; units?: number; error?: string }>('/directorio/actualizar', { method: 'POST' });
 }
 
-export function actualizarDirectorio(token: string) {
-  return llamar<{ ok: boolean; units?: number; error?: string }>(token, '/directorio/actualizar', { method: 'POST' });
-}
-
-export function listarVisitas(token: string, params: { status?: string; q?: string; fecha?: string; page?: number }) {
+export function listarVisitas(params: { status?: string; q?: string; fecha?: string; page?: number }) {
   const qs = new URLSearchParams();
   if (params.status) qs.set('status', params.status);
   if (params.q) qs.set('q', params.q);
   if (params.fecha) qs.set('fecha', params.fecha);
   if (params.page) qs.set('page', String(params.page));
   return llamar<{ visitas: VisitaContingencia[]; total: number; page: number; totalPages: number }>(
-    token,
     `/visitas?${qs}`,
   );
 }
 
-export function registrarVisita(token: string, v: NuevaVisita) {
-  return llamar<VisitaContingencia>(token, '/visitas', { method: 'POST', body: JSON.stringify(v) });
+export function registrarVisita(v: NuevaVisita) {
+  return llamar<VisitaContingencia>('/visitas', { method: 'POST', body: JSON.stringify(v) });
 }
 
-export function registrarSalida(token: string, id: number) {
-  return llamar<VisitaContingencia>(token, `/visitas/${id}/salida`, { method: 'POST' });
+export function registrarSalida(id: number) {
+  return llamar<VisitaContingencia>(`/visitas/${id}/salida`, { method: 'POST' });
 }
 
-export function abrirPluma(token: string, id: number) {
-  return llamar<ResultadoPluma>(token, `/visitas/${id}/pluma`, { method: 'POST' });
+export function abrirPluma(id: number) {
+  return llamar<ResultadoPluma>(`/visitas/${id}/pluma`, { method: 'POST' });
 }
 
-export function aperturaEmergencia(token: string, notes?: string) {
-  return llamar<ResultadoPluma & { visit: VisitaContingencia | null }>(token, '/emergencia', {
+export function aperturaEmergencia(notes?: string) {
+  return llamar<ResultadoPluma & { visit: VisitaContingencia | null }>('/emergencia', {
     method: 'POST',
     body: JSON.stringify({ notes }),
   });

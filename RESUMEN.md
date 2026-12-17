@@ -231,29 +231,22 @@ piezas, cada una en su rama (`feat/vistara-guard-photos` aquí,
 - `prisma db push` en `apps/api` (tabla nueva).
 - Rebuild + restart de `barrier-gateway` (no hay nada nuevo que instalar).
 
-## Bitácora de contingencia (2026-10-01) — código listo, falta desplegar
+## Bitácora de contingencia (2026-10-01, en producción)
 
 Cuando se cae el internet de caseta, Vistara no responde: ni se registran visitas
 ni se abre la pluma. Ahora hay un módulo de respaldo **local** en
 **`http://192.168.196.9:3000/contingencia`** (misma URL de debt-monitor, enlace
 "Contingencia" en el menú):
 
-- **Login**, sin roles, con dos tipos de usuario:
-  - **Guardias:** usuario `caseta` con una **clave de 6 dígitos que cambia sola
-    cada semana** (lunes 00:00, hora de la PC de caseta), calculada a partir de
-    `CONTINGENCIA_MASTER_KEY` en `apps/api/.env`. Sin internet no hay acceso
-    remoto, así que el plan es por teléfono: el guardia avisa, tú buscas la semana
-    en tu lista y se la dictas. A lo mucho le sirve una semana; el lunes la sesión
-    se cierra sola y tiene que pedir la nueva.
-  - **Dueño/administrador:** `CONTINGENCIA_USERS=jesus:clave,admin:clave`, clave
-    fija que no vence.
-  - 5 intentos fallidos desde un equipo bloquean el login 10 min.
-  - **La lista de claves** sale de `pnpm claves` en `apps/api` (este año y los 4
-    siguientes; `pnpm claves 2031 2035` para más), con la MISMA master key que la
-    PC de caseta. Vive en un Sheets privado en el Drive del dueño. Si se filtra,
-    se cambia la master key en caseta y se genera una lista nueva.
-  - La pantalla muestra la semana vigente y la hora del equipo: si el reloj de la
-    PC se desajusta, la clave deja de coincidir con la lista.
+- **Sin login (desde 2026-12-16).** Al principio tenía usuario `caseta` con clave
+  de 6 dígitos que cambiaba cada semana (dictada por teléfono desde la lista del
+  dueño), más usuarios fijos de administrador. Se quitó: justo cuando se cae el
+  internet nadie encontraba la clave, y casi no se usaba (los guardias prefieren la
+  operación normal en Vistara). Ahora la página abre directo y todo queda registrado
+  a nombre de `caseta`. No queda expuesta: la API y la web solo se alcanzan por la
+  LAN de caseta (el túnel de Cloudflare solo publica `barrier-push`). La lista de
+  claves semanales del Drive ya no sirve; `CONTINGENCIA_MASTER_KEY`/`USERS`/`SECRET`
+  en `apps/api/.env` ya no se leen.
 - **Registrar entrada** con los mismos campos que la bitácora de Vistara
   (domicilio, a quién se avisa, visitante, tipo, vehicular/peatonal, placa,
   paradas, notas), **registrar salida**, e histórico por día.
@@ -279,9 +272,7 @@ ni se abre la pluma. Ahora hay un módulo de respaldo **local** en
 1. Vistara: subir y desplegar `feat/caseta-directory`. Mientras no esté, el
    directorio falla sin romper nada: el guardia captura el domicilio a mano.
 2. PC de caseta: `git pull`, `pnpm install`, en `apps/api`:
-   `pnpm prisma:push` (crea las tablas nuevas, no toca las existentes) y agregar a
-   `.env` `CONTINGENCIA_MASTER_KEY` (la misma con la que se generó la lista),
-   `CONTINGENCIA_USERS` y opcional `CONTINGENCIA_SECRET`.
+   `pnpm prisma:push` (crea las tablas nuevas, no toca las existentes).
 3. Recompilar `apps/api` y `apps/web` y reiniciar `debt-api` y `debt-web`.
 
 ## Fases que siguen (todavía no arrancan)

@@ -2,7 +2,6 @@ import { BadRequestException, ConflictException, Injectable, Logger, NotFoundExc
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { TotemService } from '../totem/totem.service';
-import { semanaDe } from './weekly-code';
 
 // Mismos valores que el enum VisitType de Vistara (sin EMERGENCY: esa solo la crea
 // la apertura de emergencia).
@@ -75,11 +74,8 @@ export class ContingenciaService {
       this.prisma.directoryUnit.count(),
       this.prisma.contingencyVisit.count({ where: { vistaraStatus: 'pending' } }),
     ]);
-    // Hora del equipo y semana vigente: si el reloj de la PC se desajusta, la clave
-    // semanal deja de coincidir con la lista -- así se nota en pantalla.
     return {
       serverTime: new Date().toISOString(),
-      semana: semanaDe(new Date()).key,
       totemConfigured: this.totem.configured(),
       directory: {
         units,

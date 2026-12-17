@@ -92,7 +92,8 @@ model GuardVisitPhoto {
 //   - domicileCode en vez de unitId: el texto "972-05" (unitLabel de Vistara). El
 //     sincronizador lo resuelve igual que los cruces del teclado (normalizeDomicileCode).
 //     unitId se guarda también cuando la visita se capturó contra el directorio local.
-//   - registeredBy es el usuario LOCAL (CONTINGENCIA_USERS), no un User de Vistara.
+//   - registeredBy es un usuario LOCAL, no un User de Vistara. Desde 2026-12-16 la
+//     bitácora no tiene login y siempre es "caseta" (antes: usuario semanal o CONTINGENCIA_USERS).
 //   - SQLite sin enums: visitType/accessType/status son String con los valores de
 //     los enums de Vistara (VisitType, AccessType, VisitStatus).
 model ContingencyVisit {

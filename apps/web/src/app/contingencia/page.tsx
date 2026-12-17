@@ -4,19 +4,14 @@ import { useCallback, useEffect, useState } from 'react';
 import styles from './page.module.css';
 import { FormularioEntrada } from '../../components/contingencia/FormularioEntrada';
 import {
-  ErrorApi,
   VISIT_TYPE_LABELS,
   actualizarDirectorio,
   aperturaEmergencia,
-  guardarSesion,
-  iniciarSesion,
-  leerSesion,
   listarVisitas,
   obtenerDirectorio,
   obtenerEstado,
   type Domicilio,
   type Estado,
-  type Sesion,
   type VisitaContingencia,
 } from '../../lib/contingencia';
 
@@ -47,98 +42,6 @@ function hoyLocal(): string {
 }
 
 export default function Contingencia() {
-  const [sesion, setSesion] = useState<Sesion | null>(null);
-  const [listo, setListo] = useState(false);
-  const [aviso, setAviso] = useState<string | null>(null);
-
-  useEffect(() => {
-    setSesion(leerSesion());
-    setListo(true);
-  }, []);
-
-  const salir = useCallback((motivo?: string) => {
-    guardarSesion(null);
-    setSesion(null);
-    setAviso(motivo ?? null);
-  }, []);
-
-  if (!listo) return null;
-  if (!sesion) {
-    return (
-      <Login
-        aviso={aviso}
-        onEntrar={(s) => {
-          guardarSesion(s);
-          setSesion(s);
-        }}
-      />
-    );
-  }
-  return <Bitacora sesion={sesion} onSalir={salir} />;
-}
-
-function Login({ aviso, onEntrar }: { aviso: string | null; onEntrar: (s: Sesion) => void }) {
-  const [usuario, setUsuario] = useState('');
-  const [clave, setClave] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [enviando, setEnviando] = useState(false);
-
-  async function entrar(e: React.FormEvent) {
-    e.preventDefault();
-    setEnviando(true);
-    setError(null);
-    try {
-      onEntrar(await iniciarSesion(usuario, clave));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo iniciar sesión');
-    } finally {
-      setEnviando(false);
-    }
-  }
-
-  return (
-    <main className={styles.login}>
-      <form className={`card ${styles.loginCaja}`} onSubmit={entrar}>
-        <div>
-          <div className={styles.kicker}>Caseta · sin internet</div>
-          <h1 className={styles.titulo}>Bitácora de contingencia</h1>
-        </div>
-        {aviso && <p className={styles.textoAviso}>{aviso}</p>}
-        <div className="field">
-          <label htmlFor="usuario">Usuario</label>
-          <input
-            id="usuario"
-            className="input"
-            autoComplete="username"
-            autoFocus
-            value={usuario}
-            onChange={(e) => setUsuario(e.target.value)}
-            required
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="clave">Contraseña</label>
-          <input
-            id="clave"
-            className="input"
-            type="password"
-            autoComplete="current-password"
-            value={clave}
-            onChange={(e) => setClave(e.target.value)}
-            required
-          />
-        </div>
-        {error && <p className={styles.textoError}>{error}</p>}
-        <button type="submit" className={styles.botonPrincipal} disabled={enviando}>
-          {enviando ? 'Entrando…' : 'Entrar'}
-        </button>
-      </form>
-    </main>
-  );
-}
-
-function Bitacora({ sesion, onSalir }: { sesion: Sesion; onSalir: (motivo?: string) => void }) {
-  const token = sesion.token;
   const [estado, setEstado] = useState<Estado | null>(null);
   const [directorio, setDirectorio] = useState<Domicilio[]>([]);
   const [formAbierto, setFormAbierto] = useState(false);
@@ -147,40 +50,34 @@ function Bitacora({ sesion, onSalir }: { sesion: Sesion; onSalir: (motivo?: stri
   const [avisoDir, setAvisoDir] = useState<string | null>(null);
   const [emergencia, setEmergencia] = useState(false);
 
-  // Cualquier 401 (sesión vencida, clave rotada + reinicio) regresa al login.
-  const manejarError = useCallback(
-    (err: unknown) => {
-      if (err instanceof ErrorApi && err.status === 401) onSalir(err.message);
-      else console.error(err);
-    },
-    [onSalir],
-  );
+  const manejarError = useCallback((err: unknown) => {
+    console.error(err);
+  }, []);
 
   const cargarEstado = useCallback(async () => {
     try {
-      const [e, d] = await Promise.all([obtenerEstado(token), obtenerDirectorio(token)]);
+      const [e, d] = await Promise.all([obtenerEstado(), obtenerDirectorio()]);
       setEstado(e);
       setDirectorio(d);
     } catch (err) {
       manejarError(err);
     }
-  }, [token, manejarError]);
+  }, [manejarError]);
 
-  // Cada minuto: refresca la hora del equipo y, al cambiar la semana, el 401 del
-  // usuario de guardias lo regresa al login aunque no esté tocando nada.
+  // Cada minuto: refresca la hora del equipo.
   useEffect(() => {
     cargarEstado();
     const t = setInterval(() => {
-      obtenerEstado(token).then(setEstado).catch(manejarError);
+      obtenerEstado().then(setEstado).catch(manejarError);
     }, 60_000);
     return () => clearInterval(t);
-  }, [cargarEstado, token, manejarError]);
+  }, [cargarEstado, manejarError]);
 
   async function refrescarDirectorio() {
     setActualizandoDir(true);
     setAvisoDir(null);
     try {
-      const r = await actualizarDirectorio(token);
+      const r = await actualizarDirectorio();
       setAvisoDir(r.ok ? `Directorio actualizado: ${r.units} domicilios` : `No se pudo actualizar: ${r.error}`);
       await cargarEstado();
     } catch (err) {
@@ -203,14 +100,6 @@ function Bitacora({ sesion, onSalir }: { sesion: Sesion; onSalir: (motivo?: stri
           <div className={styles.kicker}>Caseta · sin internet</div>
           <h1 className={styles.titulo}>Bitácora de contingencia</h1>
         </div>
-        <div className={styles.encabezadoDer}>
-          <span>
-            Usuario <strong>{sesion.username}</strong>
-          </span>
-          <button type="button" className="btn btn-secondary" onClick={() => onSalir()}>
-            Salir
-          </button>
-        </div>
       </header>
 
       <section className={`${styles.estado} ${dirViejo ? styles.estadoViejo : ''}`}>
@@ -226,7 +115,7 @@ function Bitacora({ sesion, onSalir }: { sesion: Sesion; onSalir: (motivo?: stri
         {avisoDir && <span className="text-muted">{avisoDir}</span>}
         {estado && (
           <span className="text-muted">
-            Semana {estado.semana.replace('-W', ' · ')} · hora del equipo {fechaHora(estado.serverTime)}
+            Hora del equipo {fechaHora(estado.serverTime)}
           </span>
         )}
         {estado && !estado.totemConfigured && (
@@ -244,11 +133,10 @@ function Bitacora({ sesion, onSalir }: { sesion: Sesion; onSalir: (motivo?: stri
       </div>
 
       <h2 className={styles.subtitulo}>Entradas registradas</h2>
-      <Historico token={token} refresco={refresco} onError={manejarError} />
+      <Historico refresco={refresco} onError={manejarError} />
 
       {formAbierto && (
         <FormularioEntrada
-          token={token}
           directorio={directorio}
           onCerrar={cerrarFormulario}
           onRegistrada={registrada}
@@ -257,7 +145,6 @@ function Bitacora({ sesion, onSalir }: { sesion: Sesion; onSalir: (motivo?: stri
 
       {emergencia && (
         <ConfirmarEmergencia
-          token={token}
           onCerrar={() => setEmergencia(false)}
           onAbierta={registrada}
           onError={manejarError}
@@ -267,7 +154,7 @@ function Bitacora({ sesion, onSalir }: { sesion: Sesion; onSalir: (motivo?: stri
   );
 }
 
-function Historico({ token, refresco, onError }: { token: string; refresco: number; onError: (e: unknown) => void }) {
+function Historico({ refresco, onError }: { refresco: number; onError: (e: unknown) => void }) {
   const [fecha, setFecha] = useState(hoyLocal);
   const [q, setQ] = useState('');
   const [pagina, setPagina] = useState(1);
@@ -277,13 +164,13 @@ function Historico({ token, refresco, onError }: { token: string; refresco: numb
 
   useEffect(() => {
     let cancelado = false;
-    listarVisitas(token, { fecha, q, page: pagina })
+    listarVisitas({ fecha, q, page: pagina })
       .then((r) => !cancelado && setDatos(r))
       .catch(onError);
     return () => {
       cancelado = true;
     };
-  }, [token, fecha, q, pagina, refresco, onError]);
+  }, [fecha, q, pagina, refresco, onError]);
 
   return (
     <div className={styles.columna}>
@@ -389,12 +276,10 @@ function TablaVisitas({ visitas }: { visitas: VisitaContingencia[] }) {
 }
 
 function ConfirmarEmergencia({
-  token,
   onCerrar,
   onAbierta,
   onError,
 }: {
-  token: string;
   onCerrar: () => void;
   onAbierta: () => void;
   onError: (e: unknown) => void;
@@ -407,7 +292,7 @@ function ConfirmarEmergencia({
     setEnviando(true);
     setError(null);
     try {
-      const r = await aperturaEmergencia(token, notas);
+      const r = await aperturaEmergencia(notas);
       if (!r.opened) {
         setError(r.error ?? 'La pluma no respondió');
         return;
@@ -428,7 +313,7 @@ function ConfirmarEmergencia({
         <h2>¿Abrir la pluma por emergencia?</h2>
         <p className="text-muted">
           Solo para ambulancia o bomberos. Se abre sin registro previo y queda registrada como emergencia a
-          Administración, con tu usuario.
+          Administración.
         </p>
         <div className="field">
           <label htmlFor="notas-emergencia">Notas (opcional)</label>

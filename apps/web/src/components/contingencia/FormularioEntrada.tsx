@@ -31,12 +31,10 @@ const FORM_VACIO: NuevaVisita = {
 type EstadoPluma = 'idle' | 'sending' | 'sent' | 'error';
 
 export function FormularioEntrada({
-  token,
   directorio,
   onCerrar,
   onRegistrada,
 }: {
-  token: string;
   directorio: Domicilio[];
   onCerrar: () => void;
   onRegistrada: () => void;
@@ -83,7 +81,7 @@ export function FormularioEntrada({
     }
     setGuardando(true);
     try {
-      const visita = await registrarVisita(token, {
+      const visita = await registrarVisita({
         ...form,
         unitId: domicilio?.id,
         domicileCode: sinDirectorio ? domicilioManual : undefined,
@@ -107,7 +105,7 @@ export function FormularioEntrada({
     setPluma('sending');
     setPlumaError(null);
     try {
-      const r = await abrirPluma(token, registrada.id);
+      const r = await abrirPluma(registrada.id);
       setPluma(r.opened ? 'sent' : 'error');
       if (!r.opened) setPlumaError(r.error ?? 'La pluma no respondió');
     } catch (err) {
